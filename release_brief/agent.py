@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import time
 
 from openminion import Agent, ProviderError, TurnTimeoutError
 
@@ -52,7 +53,11 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
     Raises ProviderError / TurnTimeoutError / AgentOutputValidationError to the
     caller on purpose: failures must be visible, never silently swallowed.
     """
-    session_id = f"releasebrief-{repo_path.rstrip('/').split('/')[-1] or 'repo'}-live"
+    # One-shot CLI: a fresh session per run. Reusing a session let stale
+    # memory from earlier attempts leak into later runs (the model once
+    # claimed save_brief was unavailable in a session where it was).
+    repo_name = repo_path.rstrip("/").split("/")[-1] or "repo"
+    session_id = f"releasebrief-{repo_name}-{int(time.time())}"
     with Agent(
         instructions=INSTRUCTIONS,
         tools=ALL_TOOLS,
