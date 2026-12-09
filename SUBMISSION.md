@@ -5,9 +5,11 @@ SDK: OpenMinion 0.1.22 (`openminion==0.1.22`, PyPI), Python 3.12
 Status: implemented and verified locally (unit tests + SDK smoke test +
 offline end-to-end demo). Public repo published 2026-11-21:
 https://github.com/Rio-M666/releasebrief-cortensor
-Live model run is BLOCKED on credentials (no provider API key available on
-the build machine — see "Live run status" below). Demo video, submission PR
-and DoraHacks listing not yet submitted — see "Remaining steps" below.
+Live model run attempted 2026-12-09 with Gemini (`gemini-4-hydrogen` via
+OpenMinion's Gemini preset) but BLOCKED by the key's project billing state
+(HTTP 402, prepayment credits depleted — see "Live run status" below).
+Demo video, submission PR and DoraHacks listing not yet submitted — see
+"Remaining steps" below.
 
 ## Building Blocks Tested
 
@@ -76,24 +78,35 @@ and DoraHacks listing not yet submitted — see "Remaining steps" below.
   an application; sharing one Pydantic schema between live and offline
   modes kept both honest.
 
-## Live run status (checked 2026-11-21)
+## Live run status (attempted 2026-12-09)
 
-BLOCKED — no real model provider can be configured on the build machine:
+Configured and attempted, blocked by provider billing state — not by code:
 
-- Environment check (names only, no values read): no `OPENAI_API_KEY`,
-  `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY` or any other
-  `*_API_KEY` / `*_TOKEN` variable is set in the VM environment.
-- No `.env` file in the project, no existing OpenMinion config
-  (`~/.openminion` / project `.openminion/` absent), and no local Ollama
-  binary installed.
-- The only provider ever configured here is the echo provider, inside the
-  throwaway HOME of `tests/smoke_agent.py` — a wiring check that cannot do
-  model-selected tool use (see Finding 1).
+- `openminion setup --no-chat --provider gemini --model gemini-4-hydrogen`
+  saved config to the project `.openminion/` (gitignored). The credential
+  is referenced by environment variable name (`GEMINI_API_KEY`) only; no
+  key material is stored in the repo or the OpenMinion config.
+- The Gemini OpenAI-compatible models endpoint answered HTTP 200 and
+  listed `models/gemini-4-hydrogen`, so authentication and model naming
+  are correct.
+- `python main.py --repo . --since "30 days ago"` reached the provider
+  and failed with HTTP 402: "Your prepayment credits are depleted"
+  (`RESOURCE_EXHAUSTED`). The supplied key belongs to a prepay/billing
+  project with no remaining credits, not a free-tier project. A direct
+  minimal chat-completions call reproduced the same 402.
+- Environment note: with `NO_PROXY` containing bracketed IPv6 entries
+  (`[::1]`), OpenMinion's HTTP client fails before the request with
+  `InvalidURL: Invalid port: ':1]'`. Unsetting `NO_PROXY`/`no_proxy`
+  for the run works around it.
+- `release_brief/agent.py` now prints `run_state`, `llm_calls` and
+  `tool_calls` to stderr after a live run, so the demo can prove
+  `tool_calls > 0` from the terminal output.
+- Tests still pass: unit tests 5/5, echo-provider smoke test OK.
 
-So a live run with `stats.tool_calls > 0` still requires a human to supply
-one provider credential (or Cortensor Portal access) and run
-`openminion setup --no-chat` once. No credential was invented or pulled
-from any credential store to work around this.
+To finish: supply a Gemini API key from a free-tier project (no billing
+account attached) — or top up the prepay project — then rerun
+`python main.py --repo . --since "30 days ago"` with `GEMINI_API_KEY`
+set and `NO_PROXY` unset. No code change should be needed.
 
 ## Remaining steps to submit (before the Dec 19, 2026 deadline)
 
@@ -101,11 +114,13 @@ from any credential store to work around this.
    https://github.com/Rio-M666/releasebrief-cortensor (full history pushed;
    history grepped for key-like strings before publishing — 0 matches, no
    `.env` or key material ever committed).
-2. Configure a real provider (`openminion setup --no-chat`; Cortensor
-   Portal if access is granted) and run the live demo:
-   `python main.py --repo . --since "30 days ago"` — verify
-   `tool_calls > 0` and a brief file appears in `briefs/`.
-   (Blocked on a provider credential — see "Live run status".)
+2. Supply a working provider credential and run the live demo:
+   provider is already configured (Gemini, `gemini-4-hydrogen`); rerun
+   `python main.py --repo . --since "30 days ago"` with a free-tier
+   Gemini key in `GEMINI_API_KEY` and `NO_PROXY` unset — verify
+   `tool_calls > 0` in the stderr stats line and a brief file in
+   `briefs/`. (Attempted 2026-12-09; blocked by HTTP 402 prepayment
+   credits depleted — see "Live run status".)
 3. Record a 1–5 minute demo video of the live run and add its link to the
    README. (User task — depends on step 2.)
 4. ✅ Fork + star DONE (2026-11-21) — forked

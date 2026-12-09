@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 from openminion import Agent, ProviderError, TurnTimeoutError
 
 from .brief import ReleaseBrief
@@ -37,6 +39,14 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
             f"Write a release brief for the git repository at {repo_path} "
             f"covering changes since '{since}'.",
             timeout_seconds=timeout_seconds,
+        )
+    stats = getattr(result, "stats", None)
+    if stats is not None:
+        print(
+            f"[live] run_state={getattr(result, 'run_state', 'unknown')} "
+            f"llm_calls={getattr(stats, 'llm_calls', '?')} "
+            f"tool_calls={getattr(stats, 'tool_calls', '?')}",
+            file=sys.stderr,
         )
     if result.output is None:
         raise RuntimeError(f"agent returned no structured output; raw text: {result.text!r}")
