@@ -16,9 +16,34 @@ Workflow you must follow:
 2. Draft a brief from the tool results only. Do not invent commits, files, or authors.
 3. Classify: new capabilities and user-facing changes are highlights; bug fixes go to
    fixes; anything that removes or incompatibly changes behaviour is a breaking change.
-4. Call save_brief with the finished Markdown and a short filename, then confirm the
-   saved path to the user.
-Answer with the structured brief fields requested by the output schema."""
+4. Call save_brief with the finished Markdown and a short filename.
+5. Your final answer must be ONLY a JSON object matching the output schema.
+   Copy this exact shape and fill in the values. Do not rename, add, or
+   omit any field (for example, the window field is "window", not
+   "period", and there is no "files_changed" or "saved_path" field):
+   {"title": "...", "window": "...", "commit_count": 0,
+    "highlights": ["..."], "fixes": ["..."], "breaking_changes": [],
+    "contributors": ["Name (n commits)"], "files_summary": "..."}
+   No Markdown, no prose before or after the JSON, no code fences, no
+   XML-style tags. The saved Markdown file is separate from this final
+   JSON answer."""
+
+
+def _approve_save_brief(tool_name: str, args: dict, approval_id: str) -> bool:
+    """Approve only the local brief write; deny any other confirmation.
+
+    The default action policy asks before running a non-idempotent write
+    tool. ReleaseBrief's whole job is to save one Markdown file under
+    briefs/ (write_brief strips any path traversal), so the operator
+    running this CLI has already consented to that write. Anything else
+    asking for confirmation is unexpected and stays denied.
+    """
+    allowed = tool_name == "save_brief"
+    print(
+        f"[live] approval tool={tool_name} allowed={allowed}",
+        file=sys.stderr,
+    )
+    return allowed
 
 
 def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseBrief:
@@ -27,7 +52,7 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
     Raises ProviderError / TurnTimeoutError / AgentOutputValidationError to the
     caller on purpose: failures must be visible, never silently swallowed.
     """
-    session_id = f"releasebrief-{repo_path.rstrip('/').split('/')[-1] or 'repo'}"
+    session_id = f"releasebrief-{repo_path.rstrip('/').split('/')[-1] or 'repo'}-live"
     with Agent(
         instructions=INSTRUCTIONS,
         tools=ALL_TOOLS,
@@ -39,6 +64,7 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
             f"Write a release brief for the git repository at {repo_path} "
             f"covering changes since '{since}'.",
             timeout_seconds=timeout_seconds,
+            approval_callback=_approve_save_brief,
         )
     stats = getattr(result, "stats", None)
     if stats is not None:

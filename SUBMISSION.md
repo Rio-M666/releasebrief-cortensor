@@ -5,9 +5,13 @@ SDK: OpenMinion 0.1.22 (`openminion==0.1.22`, PyPI), Python 3.12
 Status: implemented and verified locally (unit tests + SDK smoke test +
 offline end-to-end demo). Public repo published 2026-11-21:
 https://github.com/Rio-M666/releasebrief-cortensor
-Live model run attempted 2026-12-09 with Gemini (`gemini-4-hydrogen` via
-OpenMinion's Gemini preset) but BLOCKED by the key's project billing state
-(HTTP 402, prepayment credits depleted — see "Live run status" below).
+Live model run on 2026-12-09 with Gemini (`gemini-4-hydrogen` via
+OpenMinion's Gemini preset, free-tier project key): the model called
+`get_git_log`, `get_changed_files` and `save_brief`, and wrote
+`briefs/release-brief-30d.md` from real tool results. The final typed
+output did not yet validate (model returned prose, then JSON with renamed
+fields), and follow-up runs hit the free-tier rate limit (HTTP 429)
+before a clean validating run could be captured — see "Live run status".
 Demo video, submission PR and DoraHacks listing not yet submitted — see
 "Remaining steps" below.
 
@@ -78,9 +82,37 @@ Demo video, submission PR and DoraHacks listing not yet submitted — see
   an application; sharing one Pydantic schema between live and offline
   modes kept both honest.
 
-## Live run status (attempted 2026-12-09)
+## Live run status (2026-12-09)
 
-Configured and attempted, blocked by provider billing state — not by code:
+Tool execution verified live; typed-output validation and a clean stats
+line still pending a rate-limit window:
+
+- With a free-tier project key, `python main.py --repo . --since "30 days
+  ago"` ran the full tool loop: the model read the git log and changed
+  files (4 commits, 5 files, 238 insertions / 3 deletions — matching the
+  repo) and called `save_brief`, writing `briefs/release-brief-30d.md`.
+  This proves model-selected tool use end to end, unlike the echo
+  provider (Finding 1).
+- Two findings from that run, both fixed in `release_brief/agent.py`:
+  (a) the default action policy asks for confirmation before the
+  non-idempotent `save_brief` write, so a headless run stalls on a
+  policy prompt — `run_live` now passes an `approval_callback` that
+  approves only `save_brief` and denies anything else; (b) the model's
+  final answer came back as prose, then as JSON with renamed/extra
+  fields (`period`, `files_changed`, `saved_path`), failing
+  `output_type=ReleaseBrief` validation — instructions now pin the exact
+  JSON shape and field names.
+- Re-runs after those fixes hit HTTP 429 (`RATE_LIMITED`) on the
+  free-tier `gemini-4-hydrogen` quota, so a final validating run with
+  the `[live] run_state=... llm_calls=... tool_calls=...` stats line has
+  not been captured yet. No code change is expected to be needed; rerun
+  after the quota window resets.
+- Note: `tests/smoke_agent.py` runs `openminion config init --provider
+  echo --force` in the project directory, which resets the provider
+  config to echo. Re-run `openminion setup --no-chat --provider gemini
+  --model gemini-4-hydrogen` after the smoke test before a live run.
+
+Earlier attempt the same day, blocked by provider billing state:
 
 - `openminion setup --no-chat --provider gemini --model gemini-4-hydrogen`
   saved config to the project `.openminion/` (gitignored). The credential
@@ -103,10 +135,8 @@ Configured and attempted, blocked by provider billing state — not by code:
   `tool_calls > 0` from the terminal output.
 - Tests still pass: unit tests 5/5, echo-provider smoke test OK.
 
-To finish: supply a Gemini API key from a free-tier project (no billing
-account attached) — or top up the prepay project — then rerun
-`python main.py --repo . --since "30 days ago"` with `GEMINI_API_KEY`
-set and `NO_PROXY` unset. No code change should be needed.
+That 402 was resolved by switching to a free-tier project key, which is
+what produced the verified tool loop above.
 
 ## Remaining steps to submit (before the Dec 19, 2026 deadline)
 
@@ -114,13 +144,13 @@ set and `NO_PROXY` unset. No code change should be needed.
    https://github.com/Rio-M666/releasebrief-cortensor (full history pushed;
    history grepped for key-like strings before publishing — 0 matches, no
    `.env` or key material ever committed).
-2. Supply a working provider credential and run the live demo:
-   provider is already configured (Gemini, `gemini-4-hydrogen`); rerun
-   `python main.py --repo . --since "30 days ago"` with a free-tier
-   Gemini key in `GEMINI_API_KEY` and `NO_PROXY` unset — verify
-   `tool_calls > 0` in the stderr stats line and a brief file in
-   `briefs/`. (Attempted 2026-12-09; blocked by HTTP 402 prepayment
-   credits depleted — see "Live run status".)
+2. Capture one clean live run: tool execution is verified (2026-12-09,
+   brief written to `briefs/release-brief-30d.md`); rerun
+   `python main.py --repo . --since "30 days ago"` with the free-tier
+   Gemini key in `GEMINI_API_KEY` and `NO_PROXY` unset once the
+   free-tier rate limit resets — verify typed output validates and
+   `tool_calls > 0` in the stderr stats line. Re-run the Gemini
+   `openminion setup` first if the echo smoke test ran since.
 3. Record a 1–5 minute demo video of the live run and add its link to the
    README. (User task — depends on step 2.)
 4. ✅ Fork + star DONE (2026-11-21) — forked
