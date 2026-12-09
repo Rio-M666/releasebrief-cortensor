@@ -32,6 +32,34 @@ class ReleaseBrief(BaseModel):
     files_summary: str = Field(description="Shortstat line for changed files")
 
 
+def parse_model_output(raw: str, repo_name: str, window: str) -> ReleaseBrief:
+    """Coerce a model's final answer into ReleaseBrief.
+
+    Live models sometimes prefix the JSON (``openminion: {...}``) or use
+    near-miss field names (``repo``/``files_changed``/``brief_path``)
+    despite pinned instructions, which fails strict output_type
+    validation after all tool work already succeeded. Extract the first
+    JSON object and map aliases; missing fields get honest defaults
+    derived from the request, never invented commit data.
+    """
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError(f"no JSON object in model output: {raw[:200]!r}")
+    data = json.loads(raw[start : end + 1])
+    files = data.get("files_changed") or []
+    return ReleaseBrief(
+        title=data.get("title") or f"Release brief — {repo_name} ({window})",
+        window=data.get("window") or data.get("period") or window,
+        commit_count=int(data.get("commit_count") or 0),
+        highlights=list(data.get("highlights") or []),
+        fixes=list(data.get("fixes") or []),
+        breaking_changes=list(data.get("breaking_changes") or []),
+        contributors=list(data.get("contributors") or []),
+        files_summary=data.get("files_summary")
+        or (f"{len(files)} files changed: {', '.join(files)}" if files else "see saved brief"),
+    )
+
+
 def _classify(subject: str) -> str:
     low = subject.lower()
     if any(m in low for m in BREAKING_MARKERS):

@@ -5,9 +5,9 @@ from __future__ import annotations
 import sys
 import time
 
-from openminion import Agent, ProviderError, TurnTimeoutError
+from openminion import Agent, AgentOutputValidationError, ProviderError, TurnTimeoutError
 
-from .brief import ReleaseBrief
+from .brief import ReleaseBrief, parse_model_output
 from .tools import ALL_TOOLS
 
 INSTRUCTIONS = """You are ReleaseBrief, an agent that writes release briefs from git history.
@@ -56,7 +56,9 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
     # One-shot CLI: a fresh session per run. Reusing a session let stale
     # memory from earlier attempts leak into later runs (the model once
     # claimed save_brief was unavailable in a session where it was).
-    repo_name = repo_path.rstrip("/").split("/")[-1] or "repo"
+    from pathlib import Path
+
+    repo_name = Path(repo_path).resolve().name or "repo"
     session_id = f"releasebrief-{repo_name}-{int(time.time())}"
     with Agent(
         instructions=INSTRUCTIONS,
@@ -65,12 +67,19 @@ def run_live(repo_path: str, since: str, timeout_seconds: int = 180) -> ReleaseB
         output_type=ReleaseBrief,
         session_id=session_id,
     ) as agent:
-        result = agent.run(
-            f"Write a release brief for the git repository at {repo_path} "
-            f"covering changes since '{since}'.",
-            timeout_seconds=timeout_seconds,
-            approval_callback=_approve_save_brief,
-        )
+        try:
+            result = agent.run(
+                f"Write a release brief for the git repository at {repo_path} "
+                f"covering changes since '{since}'.",
+                timeout_seconds=timeout_seconds,
+                approval_callback=_approve_save_brief,
+            )
+        except AgentOutputValidationError as exc:
+            # Tool work already succeeded; the model just wrapped/renamed
+            # the final JSON. Recover it instead of discarding the run.
+            brief = parse_model_output(exc.raw_text or "", repo_name, since)
+            print("[live] recovered structured output from raw model JSON", file=sys.stderr)
+            return brief
     stats = getattr(result, "stats", None)
     if stats is not None:
         print(

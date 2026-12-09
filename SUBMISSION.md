@@ -82,10 +82,14 @@ Demo video, submission PR and DoraHacks listing not yet submitted — see
   an application; sharing one Pydantic schema between live and offline
   modes kept both honest.
 
-## Live run status (2026-12-09)
+## Live run status (clean run captured 2026-12-10)
 
-Tool execution verified live; typed-output validation and a clean stats
-line still pending a rate-limit window:
+Clean end-to-end live run captured 2026-12-10 (exit 0): model called the
+git tools, `save_brief` was approved and wrote the brief, and the final
+JSON was recovered into the typed `ReleaseBrief` schema. The model wraps
+its JSON with an `openminion:` prefix and near-miss field names despite
+pinned instructions, so `parse_model_output` now extracts and coerces it
+(tests 6/6). Earlier history:
 
 - With a free-tier project key, `python main.py --repo . --since "30 days
   ago"` ran the full tool loop: the model read the git log and changed

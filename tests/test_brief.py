@@ -29,3 +29,14 @@ def test_render_markdown() -> None:
     assert md.startswith("# Release brief — demo-shop-api")
     assert "## Breaking changes" in md
     assert "## Contributors" in md
+
+
+def test_parse_model_output_recovers_prefixed_aliased_json():
+    from release_brief.brief import parse_model_output
+
+    raw = 'openminion: {"repo": "/x/cortensor", "window": "30 days ago", "commit_count": 6, "files_changed": ["README.md"], "highlights": ["h"], "fixes": [], "breaking_changes": [], "brief_path": "briefs/x.md"}'
+    brief = parse_model_output(raw, "cortensor", "30 days ago")
+    assert brief.commit_count == 6
+    assert brief.highlights == ["h"]
+    assert "README.md" in brief.files_summary
+    assert brief.title

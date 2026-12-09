@@ -15,6 +15,7 @@ def main() -> int:
     cases = [
         ("test_brief.test_build_brief", lambda: test_brief.test_build_brief()),
         ("test_brief.test_render_markdown", lambda: test_brief.test_render_markdown()),
+        ("test_brief.test_parse_model_output", lambda: test_brief.test_parse_model_output_recovers_prefixed_aliased_json()),
         ("test_tools.test_git_log", lambda: test_tools.test_git_log(Path(tempfile.mkdtemp()))),
         ("test_tools.test_changed_files", lambda: test_tools.test_changed_files(Path(tempfile.mkdtemp()))),
         ("test_tools.test_write_brief", lambda: test_tools.test_write_brief(Path(tempfile.mkdtemp()))),
