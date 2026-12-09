@@ -44,6 +44,12 @@ python main.py --offline --fixture examples/fixture_commits.json
 
 The finished brief is printed and saved to `briefs/`.
 
+## Demo video
+
+[demo/releasebrief-demo.mp4](demo/releasebrief-demo.mp4) (1:44) — captioned
+replay of the real live run captured 2026-12-10: tool loop, `save_brief`
+approval, typed-output recovery, and the brief it wrote.
+
 ## Demo (1–5 min video script)
 
 1. `python main.py --offline --fixture examples/fixture_commits.json` — show
